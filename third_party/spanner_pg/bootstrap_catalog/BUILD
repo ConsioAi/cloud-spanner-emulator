@@ -169,14 +169,19 @@ genrule(
         set -e # Exit on error
 
         INCLUDE_PATH=third_party/spanner_pg/src/include
-        ENGINE_CATALOG_PATH=third_party/spanner_pg/bootstrap_catalog/spanner_pg_data
 
-        # Copies generated files into the engine catalog path
-        cp $(location //third_party/spanner_pg/codegen:pg_aggregate.dat) $$ENGINE_CATALOG_PATH
-        cp $(location //third_party/spanner_pg/codegen:pg_proc.dat) $$ENGINE_CATALOG_PATH
+        # Stage the engine catalog in a private scratch directory rather than
+        # the source tree, which may be read-only or shared with other builds.
+        SCRATCH=$$(mktemp -d)
+        trap 'rm -rf "$$SCRATCH"' EXIT
+        ENGINE_CATALOG_PATH=$$SCRATCH/spanner_pg_data
+        mkdir -p $$ENGINE_CATALOG_PATH $$SCRATCH/out
+        cp -L $(locations :spanner_pg_datfiles) $$ENGINE_CATALOG_PATH
+        cp -L $(location //third_party/spanner_pg/codegen:pg_aggregate.dat) $$ENGINE_CATALOG_PATH
+        cp -L $(location //third_party/spanner_pg/codegen:pg_proc.dat) $$ENGINE_CATALOG_PATH
 
         $(location gen_catalog_info.pl) \
-            -output /tmp \
+            -output $$SCRATCH/out \
             --include-path=$$INCLUDE_PATH \
             --engine-catalog-path=$$ENGINE_CATALOG_PATH \
             third_party/spanner_pg/src/include/catalog/pg_proc.h \
@@ -243,9 +248,9 @@ genrule(
             third_party/spanner_pg/src/include/catalog/pg_subscription.h \
             third_party/spanner_pg/src/include/catalog/pg_subscription_rel.h
 
-        mv /tmp/bootstrap_catalog_info.h $(location bootstrap_catalog_info.h)
-        mv /tmp/bootstrap_catalog_info.c $(location bootstrap_catalog_info.c)
-        mv /tmp/bootstrap_catalog_textproto.h $(location bootstrap_catalog_textproto.h)
+        mv $$SCRATCH/out/bootstrap_catalog_info.h $(location bootstrap_catalog_info.h)
+        mv $$SCRATCH/out/bootstrap_catalog_info.c $(location bootstrap_catalog_info.c)
+        mv $$SCRATCH/out/bootstrap_catalog_textproto.h $(location bootstrap_catalog_textproto.h)
     """,
     tools = ["gen_catalog_info.pl"],
 )
