@@ -1408,7 +1408,10 @@ absl::StatusOr<QueryResult> QueryEngine::ExecuteSql(
           context.schema, &function_catalog_, type_factory_, analyzer_options,
           context.reader, &view_evaluator,
           normalized_query.change_stream_internal_lookup,
-          /*secure_context=*/{}, /*lazy_column_expressions=*/true);
+          // Spelled out: make_unique cannot forward a braced-init-list.
+          /*secure_context=*/
+          absl::flat_hash_map<std::string, google::protobuf::Value>(),
+          /*lazy_column_expressions=*/true);
       GOOGLESQL_ASSIGN_OR_RETURN(analyzer_output,
                        Analyze(normalized_query.sql, catalog.get(),
                                analyzer_options, type_factory_));
