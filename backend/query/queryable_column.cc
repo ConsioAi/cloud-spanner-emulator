@@ -45,7 +45,7 @@ void QueryableColumn::Analyze() const {
 
   googlesql::AnalyzerOptions options = *options_;
   if (is_generated_column) {
-    for (const Column* dep : wrapped_column_->dependent_columns()) {
+    for (const backend::Column* dep : wrapped_column_->dependent_columns()) {
       absl::Status status =
           options.AddExpressionColumn(dep->Name(), dep->GetType());
       ABSL_CHECK_OK(status) << "Failed to add dependent column " << dep->Name()
@@ -68,9 +68,10 @@ void QueryableColumn::Analyze() const {
           ? googlesql::Column::ExpressionAttributes::ExpressionKind::GENERATED
           : googlesql::Column::ExpressionAttributes::ExpressionKind::DEFAULT;
   output_ = std::move(output);
-  column_expression_ = googlesql::Column::ExpressionAttributes(
-      expression_kind, wrapped_column_->expression().value(),
-      output_->resolved_expr());
+  // emplace rather than assign: an optional of a const type is not assignable.
+  column_expression_.emplace(expression_kind,
+                             wrapped_column_->expression().value(),
+                             output_->resolved_expr());
 }
 
 }  // namespace backend
