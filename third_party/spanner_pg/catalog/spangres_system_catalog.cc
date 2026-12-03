@@ -157,9 +157,12 @@ absl::StatusOr<bool> SpangresSystemCatalog::TryInitializeEngineSystemCatalog(
   // schema-carrier wrapper (see EmulatorBuiltinFunctionCatalog); build the
   // full catalog from the schema it carries.
   {
-    auto* emulator_catalog = static_cast<EmulatorBuiltinFunctionCatalog*>(
+    // dynamic_cast: tests initialize the singleton with other
+    // EngineBuiltinFunctionCatalog implementations.
+    auto* emulator_catalog = dynamic_cast<EmulatorBuiltinFunctionCatalog*>(
         builtin_function_catalog.get());
-    if (!emulator_catalog->has_function_catalog()) {
+    if (emulator_catalog != nullptr &&
+        !emulator_catalog->has_function_catalog()) {
       builtin_function_catalog =
           EmulatorBuiltinFunctionCatalog::CreateWithOwnedFunctionCatalog(
               emulator_catalog->GetLatestSchema());
